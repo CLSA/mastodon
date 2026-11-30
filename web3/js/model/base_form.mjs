@@ -3,6 +3,7 @@ const { CN_api } = await import(`${CENOZO_URL}/js/api.mjs`);
 const { CN_base_action } = await import(`${CENOZO_URL}/js/action/base_action.mjs`);
 const { CN_base_model } = await import(`${CENOZO_URL}/js/model/base_model.mjs`);
 const { CN_common } = await import(`${CENOZO_URL}/js/common.mjs`);
+const { CN_modal_message } = await import(`${CENOZO_URL}/js/modal/message.mjs`);
 const { CN_session } = await import(`${CENOZO_URL}/js/session.mjs`);
 
 export class CN_model_base_form extends CN_base_model {
@@ -103,11 +104,23 @@ export class CN_model_base_form extends CN_base_model {
    * Downloads the form
    */
   async download_form() {
-    const response = await CN_api.file(this.get_view_url(null, "api"), "application/pdf", {}, true);
-    CN_common.download_file(
-      await response.blob(),
-      response.headers.get('content-disposition').match(/filename=(.*);/)[1],
-    );
+    try {
+      const response = await CN_api.file(this.get_view_url(null, "api"), "application/pdf", {}, true);
+      CN_common.download_file(
+        await response.blob(),
+        response.headers.get('content-disposition').match(/filename=(.*);/)[1],
+      );
+    } catch (error) {
+      if (CN_common.is_uri_error(error, 404)) {
+        CN_modal_message.create_and_open({
+          header_class: "text-bg-danger",
+          title: "File Not Found",
+          message: "Sorry, the file you are trying to download doesn't exist on the server.",
+        });
+      } else {
+        throw error;
+      }
+    }
   }
 }
 
@@ -360,7 +373,7 @@ export class CN_adjudicate_base_form extends CN_base_action {
     back_btn_el.addEventListener("click", this.on_navigate_to_parent.bind(this));
 
     const download_btn_el = el.querySelector("button[name=download]");
-    download_btn_el.addEventListener("click", this.get_model().download_form.bind(this));
+    download_btn_el.addEventListener("click", () => this.get_model().download_form());
   }
 
   /**
@@ -464,7 +477,7 @@ export class CN_view_base_form extends CN_action_view {
     const download_btn_el = this.constructor.html(
       '<button name="download" type="button" class="btn btn-light btn-outline-primary">Download</button>'
     );
-    download_btn_el.addEventListener("click", this.get_model().download_form.bind(this));
+    download_btn_el.addEventListener("click", () => this.get_model().download_form());
     footer_el.querySelector("div[name=left-btn-group]").append(download_btn_el);
 
     const adjudicate_btn_el = this.constructor.html(`
