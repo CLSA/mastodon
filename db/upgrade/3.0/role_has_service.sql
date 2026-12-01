@@ -18,7 +18,7 @@ CREATE PROCEDURE patch_role_has_service()
       "SELECT role.id, service.id ",
       "FROM ", @cenozo, ".role, service ",
       "WHERE role.name = 'administrator' ",
-      "AND service.subject IN('study_phase_status', 'trace_type_mail') ",
+      "AND service.subject IN('role', 'study_phase_status', 'trace_type_mail') ",
       "AND service.restricted = 1"
     );
     PREPARE statement FROM @sql;
@@ -40,6 +40,11 @@ CREATE PROCEDURE patch_role_has_service()
     PREPARE statement FROM @sql;
     EXECUTE statement;
     DEALLOCATE PREPARE statement;
+
+    SELECT "Removing unneeded records from role_has_service table" AS "";
+
+    DELETE FROM role_has_service
+    WHERE service_id IN ( SELECT id FROM service WHERE restricted = false );
 
   END //
 DELIMITER ;
